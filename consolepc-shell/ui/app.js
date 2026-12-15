@@ -43,6 +43,7 @@
     dialog: null,
     keyboard: null,
     shotCounts: {},
+    build: null,
   };
 
   // ---------------------------------------------------------------------
@@ -55,6 +56,7 @@
 
     try {
       ui.settings = await invoke("get_settings");
+      ui.build = await invoke("current_build");
     } catch (_) {}
     applySettings();
 
@@ -464,6 +466,7 @@
           }),
       },
       { label: "Reload game library", value: "", confirm: () => loadLibrary().then(() => toast("Library reloaded.")) },
+      { label: "Check for updates", value: ui.build ? `Build ${ui.build}` : "Local build", confirm: checkForUpdates },
       { label: "Exit ConsolePC", value: "", confirm: confirmExit },
     ];
   }
@@ -628,6 +631,34 @@
       { label: "Sleep", run: power("sleep") },
       { label: "Restart", danger: true, run: power("restart") },
       { label: "Shut down", danger: true, run: power("shutdown") },
+    ]);
+  }
+
+  async function checkForUpdates() {
+    toast("Checking for updates…");
+    let info;
+    try {
+      info = await invoke("check_update");
+    } catch (e) {
+      toast(String(e));
+      return;
+    }
+    if (!info.available) {
+      toast(`You're up to date (build ${info.current}).`);
+      return;
+    }
+    const have = info.current ? `You have build ${info.current}.` : "This is a build made on the PC itself.";
+    openDialog(`Build ${info.latest} is available`, `${have} Updating closes ConsolePC for a moment. Windows will ask for permission: approve it with a mouse, because Windows doesn't accept a controller there.`, [
+      { label: "Not now" },
+      {
+        label: "Update",
+        run: () => {
+          toast("Downloading the update…");
+          invoke("install_update")
+            .then(() => toast("Installing. ConsolePC will reopen by itself."))
+            .catch((e) => toast(String(e)));
+        },
+      },
     ]);
   }
 
@@ -936,6 +967,10 @@
         return Promise.resolve(args.settings);
       case "screenshot_count":
         return Promise.resolve(0);
+      case "current_build":
+        return Promise.resolve(7);
+      case "check_update":
+        return Promise.resolve({ current: 7, latest: 9, version: "0.2.0-build.9", available: true });
       case "toggle_favourite": {
         const f = ui.settings.favourites || [];
         const i = f.indexOf(args.id);

@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 60
     env:
       VERSION: 0.2.0-build.${{ github.run_number }}
+      # Read by the shell for "Check for updates".
+      CONSOLEPC_BUILD: ${{ github.run_number }}
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

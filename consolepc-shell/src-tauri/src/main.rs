@@ -16,6 +16,7 @@ mod library;
 mod settings;
 mod steam;
 mod ubisoft;
+mod updates;
 mod vdf;
 mod winutil;
 
@@ -64,6 +65,8 @@ struct AppState {
     settings: Mutex<Settings>,
     library: Mutex<Vec<Game>>,
     tracked: Mutex<Option<Tracked>>,
+    /// The last update check, so install uses what we checked, not what the UI says.
+    update: Mutex<Option<updates::UpdateInfo>>,
     config_dir: PathBuf,
     cache_dir: PathBuf,
 }
@@ -215,6 +218,37 @@ fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<Setti
 async fn screenshot_count(state: State<'_, AppState>, appid: String) -> Result<usize, String> {
     let cache = state.cache_dir.clone();
     Ok(art::screenshot_count(&appid, &cache))
+}
+
+#[tauri::command]
+fn current_build() -> Option<u32> {
+    updates::current_build()
+}
+
+#[tauri::command]
+async fn check_update(state: State<'_, AppState>) -> Result<updates::UpdateInfo, String> {
+    let info = tauri::async_runtime::spawn_blocking(updates::check)
+        .await
+        .map_err(|e| e.to_string())??;
+    *state.update.lock().map_err(|e| e.to_string())? = Some(info.clone());
+    Ok(info)
+}
+
+#[tauri::command]
+async fn install_update(state: State<'_, AppState>) -> Result<(), String> {
+    let info = state
+        .update
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+        .filter(|i| i.available)
+        .ok_or("Check for updates first.")?;
+    if state.tracked.lock().map_err(|e| e.to_string())?.is_some() {
+        return Err("Quit your game before updating.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || updates::download_and_install(&info))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -429,6 +463,9 @@ fn main() {
             get_settings,
             save_settings,
             screenshot_count,
+            current_build,
+            check_update,
+            install_update,
             exit_app,
         ])
         .setup(|app| {
@@ -443,6 +480,7 @@ fn main() {
                 settings: Mutex::new(settings),
                 library: Mutex::new(Vec::new()),
                 tracked: Mutex::new(None),
+                update: Mutex::new(None),
                 config_dir,
                 cache_dir,
             });

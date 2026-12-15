@@ -1,5 +1,5 @@
 <#
-ConsolePC alpha installer. Double-click Install.cmd rather than running this
+ConsolePC installer. Double-click Install.cmd rather than running this
 directly; it starts PowerShell with the right options.
 
 What it does:
@@ -10,7 +10,11 @@ What it does:
   4. Adds ConsolePC to the Start menu, and to sign-in if you want.
 #>
 [CmdletBinding()]
-param()
+param(
+    # Set by ConsolePC's "Check for updates": no questions, keeps your
+    # current choices, closes by itself.
+    [switch]$Update
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -34,8 +38,9 @@ function Test-Admin {
 if (-not (Test-Admin)) {
     Write-Host "ConsolePC needs administrator rights to install. Approve the Windows prompt to continue."
     try {
-        Start-Process powershell.exe -Verb RunAs -ArgumentList @(
-            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"")
+        $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"")
+        if ($Update) { $arguments += "-Update" }
+        Start-Process powershell.exe -Verb RunAs -ArgumentList $arguments
         exit 0
     } catch {
         Write-Host "Install cancelled: administrator rights weren't granted." -ForegroundColor Yellow
@@ -45,7 +50,7 @@ if (-not (Test-Admin)) {
 
 try {
     Write-Host ""
-    Write-Host "Installing ConsolePC (alpha)" -ForegroundColor Cyan
+    Write-Host "Installing ConsolePC" -ForegroundColor Cyan
     Write-Host ""
 
     # ---- 1. Checks ----------------------------------------------------------
@@ -133,15 +138,17 @@ try {
     $link.Description = "ConsolePC: your games, with just a controller"
     $link.Save()
 
-    # ---- 6. Open at sign-in (optional) --------------------------------------
-    Write-Host ""
-    $answer = Read-Host "Open ConsolePC automatically when you sign in to Windows? (Y/N)"
-    if ($answer -match "^[Yy]") {
-        Set-ItemProperty -Path $runKey -Name "ConsolePC" -Value "`"$(Join-Path $installDir $shellExe)`""
-        Write-Host "ConsolePC will open when you sign in."
-    } else {
-        Remove-ItemProperty -Path $runKey -Name "ConsolePC" -ErrorAction SilentlyContinue
-        Write-Host "OK. Open it from the Start menu: ConsolePC."
+    # ---- 6. Open at sign-in (optional; updates keep the earlier choice) ----
+    if (-not $Update) {
+        Write-Host ""
+        $answer = Read-Host "Open ConsolePC automatically when you sign in to Windows? (Y/N)"
+        if ($answer -match "^[Yy]") {
+            Set-ItemProperty -Path $runKey -Name "ConsolePC" -Value "`"$(Join-Path $installDir $shellExe)`""
+            Write-Host "ConsolePC will open when you sign in."
+        } else {
+            Remove-ItemProperty -Path $runKey -Name "ConsolePC" -ErrorAction SilentlyContinue
+            Write-Host "OK. Open it from the Start menu: ConsolePC."
+        }
     }
 
     # ---- 7. Open it now -----------------------------------------------------
@@ -163,4 +170,8 @@ try {
 }
 
 Write-Host ""
-Read-Host "Press Enter to close this window"
+if ($Update) {
+    Start-Sleep -Seconds 4
+} else {
+    Read-Host "Press Enter to close this window"
+}

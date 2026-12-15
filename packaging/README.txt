@@ -118,6 +118,14 @@ Known issues
 - Background screenshots and some artwork need an internet connection.
 
 
+Updates
+-------
+Settings > Check for updates compares your build with the newest one on
+GitHub and installs it if there's a newer one. Windows asks for permission
+once; approve it with a mouse (Windows doesn't accept a controller for that).
+ConsolePC closes and reopens by itself, and keeps your settings.
+
+
 Logs
 ----
 Paste this into File Explorer's address bar:
