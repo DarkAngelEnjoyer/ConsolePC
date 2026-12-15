@@ -70,6 +70,8 @@ jobs:
           name: ConsolePC-${{ env.VERSION }}
           path: dist/ConsolePC-${{ env.VERSION }}.zip
           if-no-files-found: error
+          # Private repos get 500 MB of artifact storage; the release keeps the newest zip anyway.
+          retention-days: 7
 
       - name: Update latest-build pre-release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
