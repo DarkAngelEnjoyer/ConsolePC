@@ -155,11 +155,18 @@ fn screenshot_urls(appid: &str, cache_dir: &Path) -> Vec<String> {
             items
                 .iter()
                 .filter_map(|s| s["path_full"].as_str())
-                .filter(|u| u.starts_with("https://shared.") || u.starts_with("https://cdn."))
+                .filter(|u| is_steam_cdn(u))
                 .map(str::to_string)
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Only download screenshots from Steam's own image hosts.
+fn is_steam_cdn(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default().to_lowercase();
+    !host.contains(':') && !host.contains('@') && host.ends_with(".steamstatic.com")
 }
 
 fn screenshot(appid: &str, n: usize, ctx: &ArtContext) -> Option<Image> {
@@ -260,5 +267,14 @@ mod tests {
         assert_eq!(parse_path("/steam/620/../../x"), None);
         assert_eq!(parse_path("/ubisoft/12/logo"), None);
         assert_eq!(parse_path("/shot/620/99"), None);
+    }
+
+    #[test]
+    fn screenshots_only_from_steam() {
+        assert!(is_steam_cdn("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/620/ss_1.jpg"));
+        assert!(!is_steam_cdn("https://shared.evil.example/ss.jpg"));
+        assert!(!is_steam_cdn("https://evil.example/x.steamstatic.com/ss.jpg"));
+        assert!(!is_steam_cdn("https://user@evil.steamstatic.com.example/ss.jpg"));
+        assert!(!is_steam_cdn("http://shared.akamai.steamstatic.com/ss.jpg"));
     }
 }
