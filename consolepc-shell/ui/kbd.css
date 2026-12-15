@@ -1,0 +1,52 @@
+/* The controller keyboard, shared by search (in the home screen) and the
+   desktop keyboard window. Uses --u / --accent from the page. */
+
+.kbd {
+  padding: calc(var(--u) * 1.6);
+  border-radius: calc(var(--u) * 1.8);
+  background: rgba(18, 24, 34, 0.96);
+  border: 1px solid rgba(238, 242, 246, 0.14);
+  box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 6) rgba(0, 0, 0, 0.5);
+  color: #eef2f6;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+.kbd-preview {
+  min-height: calc(var(--u) * 4.4);
+  margin-bottom: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.6);
+  border-radius: calc(var(--u) * 1);
+  background: rgba(238, 242, 246, 0.07);
+  font-size: calc(var(--u) * 2.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kbd-preview:empty::before { content: attr(data-placeholder); color: #7f8c9d; }
+.kbd-preview[hidden] { display: none; }
+
+.kbd-rows { display: grid; gap: calc(var(--u) * 0.7); }
+.kbd-row { display: flex; gap: calc(var(--u) * 0.7); }
+
+.kbd-key {
+  flex: 1 1 0;
+  height: calc(var(--u) * 5.2);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--u) * 0.8);
+  background: rgba(238, 242, 246, 0.08);
+  border: 2px solid transparent;
+  font-size: calc(var(--u) * 2.3);
+}
+.kbd-key.special { background: rgba(238, 242, 246, 0.04); color: #b9c3cf; font-size: calc(var(--u) * 1.8); }
+.kbd-key.active { background: rgba(238, 242, 246, 0.16); color: #eef2f6; }
+.kbd-key.selected { border-color: var(--accent); background: rgba(238, 242, 246, 0.18); color: #eef2f6; }
+
+.kbd-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 2.2);
+  margin-top: calc(var(--u) * 1.2);
+  color: #b9c3cf;
+  font-size: calc(var(--u) * 1.55);
+}

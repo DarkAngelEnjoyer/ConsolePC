@@ -1,0 +1,46 @@
+[package]
+name = "consolepc-shell"
+version = "0.2.0"
+edition = "2021"
+description = "ConsolePC: a controller-first game library for Windows"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Artwork and screenshots that aren't in Steam's local cache.
+ureq = { version = "2", features = ["json"] }
+# Suspending the WebView while a game runs. Must match the version Tauri's
+# WebView runtime (wry) uses, along with windows / windows-core below.
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",            # pipes to the daemon
+    "Win32_System_Pipes",
+    "Win32_System_IO",
+    "Win32_System_Registry",               # finding Steam and Ubisoft games
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",   # spotting the game's process
+    "Win32_UI_Shell",                      # ShellExecuteW for steam:// and uplay://
+    "Win32_UI_WindowsAndMessaging",        # keyboard overlay window styles
+]
+
+[features]
+# Serve the UI from the files built into the exe (no dev server).
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "ConsolePC's own windows: the home screen and the desktop keyboard.",
+  "windows": ["main", "keyboard"],
+  "permissions": ["core:event:default", "core:app:default"]
+}

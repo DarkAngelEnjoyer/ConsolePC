@@ -1,0 +1,51 @@
+[package]
+name = "consolepc-daemon"
+version = "0.2.0"
+edition = "2024"
+description = "Always-on controller input daemon for the ConsolePC shell (Windows only)"
+publish = false
+
+[features]
+# Compile SDL3 into the exe (needs CMake + MSVC on the build machine), so
+# there's no SDL3.dll to ship. `cargo check --no-default-features` skips it,
+# which lets the code be type-checked on machines without CMake/MSVC.
+default = ["static-sdl"]
+static-sdl = ["sdl3/build-from-source-static"]
+
+[dependencies]
+sdl3 = "0.14"
+# Not used directly: pins the SDL C source that sdl3-sys builds to the 3.2
+# line. The 3.4 source crate fails CMake configure
+# ("add_subdirectory given source \"test\"").
+sdl3-src = "~3.2"
+
+# JSON-lines protocol with the shell.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",        # SDDL → security descriptor for the pipes
+    "Win32_Storage_FileSystem",            # ReadFile / WriteFile on the pipes
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",              # OpenProcess, TerminateProcess, WaitForSingleObject
+    "Win32_System_Diagnostics_ToolHelp",   # process-tree walk for force-close
+    "Win32_System_RemoteDesktop",          # ProcessIdToSessionId
+    "Win32_System_SystemInformation",      # GetWindowsDirectoryW, GetLocalTime
+    "Win32_System_Power",
+    "Win32_UI_Input_KeyboardAndMouse",     # SendInput
+    "Win32_UI_WindowsAndMessaging",        # windows, focus
+]
+
+# The daemon is resident during gameplay, so optimise for size and
+# predictability rather than build speed.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"   # a crash ends the process; the scheduled task restarts it
+strip = true

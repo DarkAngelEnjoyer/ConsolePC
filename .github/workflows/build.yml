@@ -1,0 +1,108 @@
+name: Build
+
+# Builds both programs on Windows, runs the unit tests, and packages the
+# installable zip. Pushes to main also update the "latest-build" pre-release,
+# so the newest zip is always one download away.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      VERSION: 0.2.0-build.${{ github.run_number }}
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+          cargo --version
+          cmake --version | head -1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            consolepc-daemon -> target
+            consolepc-shell/src-tauri -> target
+
+      - name: Build controller service
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release --manifest-path consolepc-daemon/Cargo.toml 2>&1 | tee -a build.log
+
+      - name: Build ConsolePC screen
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release --manifest-path consolepc-shell/src-tauri/Cargo.toml 2>&1 | tee -a build.log
+
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --release --manifest-path consolepc-daemon/Cargo.toml 2>&1 | tee -a build.log
+          cargo test --release --manifest-path consolepc-shell/src-tauri/Cargo.toml 2>&1 | tee -a build.log
+
+      - name: Package
+        shell: pwsh
+        run: ./build_alpha.ps1 -NoStop -Version $env:VERSION
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConsolePC-${{ env.VERSION }}
+          path: dist/ConsolePC-${{ env.VERSION }}.zip
+          if-no-files-found: error
+
+      - name: Update latest-build pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-build --yes --cleanup-tag --repo "${{ github.repository }}" || true
+          gh release create latest-build "dist/ConsolePC-${VERSION}.zip" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Latest build (${VERSION})" \
+            --notes "Built from ${{ github.sha }}. Unzip, then run Install.cmd. See README.txt inside."
+
+      # Build logs aren't readable from outside GitHub, so on failure post the
+      # errors and the end of the log as a comment on the commit.
+      - name: Report failure log
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Build failed in run ${{ github.run_id }}."
+            echo
+            echo "Errors:"
+            echo '```'
+            if [ -f build.log ]; then awk '/^error|panicked|FAILED/{p=1;n=0} p{print; n++} n>16{p=0}' build.log | head -400; fi
+            echo '```'
+            echo "End of log:"
+            echo '```'
+            if [ -f build.log ]; then tail -c 40000 build.log; else echo "(no build.log)"; fi
+            echo '```'
+          } > comment.md
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F body=@comment.md

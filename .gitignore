@@ -1,0 +1,5 @@
+target/
+dist/
+consolepc-shell/src-tauri/gen/
+build.log
+*.log
