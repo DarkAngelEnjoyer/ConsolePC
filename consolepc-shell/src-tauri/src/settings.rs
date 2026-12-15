@@ -16,6 +16,8 @@ pub struct Settings {
     pub show_ubisoft: bool,
     /// SteamGridDB API key, for Ubisoft game artwork. Empty = text tiles.
     pub steamgriddb_key: String,
+    /// Game ids ("steam:620") pinned to the front of the shelf.
+    pub favourites: Vec<String>,
 }
 
 impl Default for Settings {
@@ -25,6 +27,7 @@ impl Default for Settings {
             background: "screenshots".into(),
             show_ubisoft: true,
             steamgriddb_key: String::new(),
+            favourites: Vec::new(),
         }
     }
 }
@@ -47,8 +50,17 @@ impl Settings {
             .filter(|c| c.is_ascii_alphanumeric())
             .take(64)
             .collect();
+        let mut seen = std::collections::HashSet::new();
+        self.favourites.retain(|id| is_game_id(id) && seen.insert(id.clone()));
+        self.favourites.truncate(500);
         self
     }
+}
+
+/// "steam:<digits>" or "ubisoft:<digits>".
+pub fn is_game_id(id: &str) -> bool {
+    let digits = id.strip_prefix("steam:").or_else(|| id.strip_prefix("ubisoft:"));
+    matches!(digits, Some(d) if !d.is_empty() && d.len() <= 12 && d.chars().all(|c| c.is_ascii_digit()))
 }
 
 pub fn path(config_dir: &Path) -> PathBuf {
@@ -67,4 +79,19 @@ pub fn save(config_dir: &Path, settings: &Settings) -> Result<(), String> {
     fs::create_dir_all(config_dir).map_err(|e| e.to_string())?;
     let text = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
     fs::write(path(config_dir), text).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn favourites_are_cleaned() {
+        let s = Settings {
+            favourites: vec!["steam:620".into(), "steam:620".into(), "bad".into(), "ubisoft:12".into()],
+            ..Settings::default()
+        }
+        .sanitized();
+        assert_eq!(s.favourites, vec!["steam:620".to_string(), "ubisoft:12".to_string()]);
+    }
 }

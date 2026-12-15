@@ -390,7 +390,11 @@ impl Daemon {
             ShellToDaemon::QuitGame => self.kill_active_game(),
             ShellToDaemon::EnterDesktop => self.transition(Transition::EnterDesktop),
             ShellToDaemon::Sleep => power::execute(power::PowerAction::Sleep),
-            ShellToDaemon::SetPowerPlan { guid } => power::execute(power::PowerAction::SetPlan { guid }),
+            ShellToDaemon::Power { action } => match power::PowerAction::from_name(&action) {
+                Some(a) => power::execute(a),
+                None => log!("[power] unknown action {action:?}"),
+            },
+            ShellToDaemon::SetPowerPlan { guid } => log!("[power] set plan {guid} requested (not implemented)"),
             ShellToDaemon::TypeText { text } => {
                 if self.state.keyboard_open() {
                     sendinput::type_text(&text);

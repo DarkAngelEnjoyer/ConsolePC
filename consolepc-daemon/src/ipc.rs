@@ -79,6 +79,8 @@ pub enum ShellToDaemon {
     QuitGame,
     EnterDesktop,
     Sleep,
+    /// "sleep", "restart" or "shutdown".
+    Power { action: String },
     SetPowerPlan { guid: String },
     /// From desktop mode's on-screen keyboard: type text, press a key, close.
     TypeText { text: String },

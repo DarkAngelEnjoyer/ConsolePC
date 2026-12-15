@@ -37,7 +37,7 @@
     actionSel: 0,
     query: "",
     status: { connected: false, mode: "shell", game: null, playing_id: null, controllers: [] },
-    settings: { accent: "tide", background: "screenshots", show_ubisoft: true, steamgriddb_key: "" },
+    settings: { accent: "tide", background: "screenshots", show_ubisoft: true, steamgriddb_key: "", favourites: [] },
     overlay: null, // "settings" | "dialog" | "keyboard" | "launching"
     settingsSel: 0,
     dialog: null,
@@ -98,9 +98,16 @@
   function filter() {
     const q = ui.query.trim().toLowerCase();
     let list = q ? ui.games.filter((g) => g.title.toLowerCase().includes(q)) : ui.games.slice();
-    const playing = ui.status.playing_id;
-    if (playing && !q) {
-      const i = list.findIndex((g) => g.id === playing);
+    if (!q) {
+      // Favourites first (in the order they were added), then the playing game in front of everything.
+      const favs = ui.settings.favourites || [];
+      const rank = (g) => {
+        const i = favs.indexOf(g.id);
+        return i < 0 ? Infinity : i;
+      };
+      list = list.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+      const playing = ui.status.playing_id;
+      const i = playing ? list.findIndex((g) => g.id === playing) : -1;
       if (i > 0) list.unshift(list.splice(i, 1)[0]);
     }
     ui.visible = list;
@@ -204,10 +211,11 @@
         s.textContent = "Ubisoft";
         li.appendChild(s);
       }
-      if (playing) {
+      if (playing || isFavourite(g)) {
         const b = document.createElement("span");
-        b.className = "badge";
-        b.textContent = "Playing";
+        b.className = "badge" + (playing ? "" : " fav");
+        b.textContent = playing ? "Playing" : "★";
+        if (!playing) b.title = "Favourite";
         li.appendChild(b);
       }
       shelf.appendChild(li);
@@ -224,6 +232,10 @@
     // Keep one tile visible to the left of the selection.
     const offset = Math.max(0, ui.sel - 1) * step;
     shelf.style.transform = `translateX(${-offset}px)`;
+  }
+
+  function isFavourite(g) {
+    return (ui.settings.favourites || []).includes(g.id);
   }
 
   function selectedGame() {
@@ -259,6 +271,7 @@
     meta.innerHTML = "";
     const tags = [];
     if (g.id === ui.status.playing_id) tags.push(["Playing", "playing"]);
+    if (isFavourite(g)) tags.push(["★ Favourite", ""]);
     tags.push([g.source === "steam" ? "Steam" : "Ubisoft Connect", ""]);
     const played = playedText(g.last_played);
     if (played) tags.push([played, ""]);
@@ -311,6 +324,7 @@
     }
     list.push({ label: "Desktop mode", run: enterDesktop });
     list.push({ label: "Settings", run: openSettings });
+    list.push({ label: "Power", run: openPower });
     return list;
   }
 
@@ -332,12 +346,12 @@
     else if (ui.overlay === "dialog") hints = [["✕", "Select"], ["○", "Cancel"]];
     else if (ui.overlay === "keyboard" || ui.overlay === "launching") hints = [];
     else if (ui.zone === "search") hints = [["✕", "Type"], ["○", ui.query ? "Clear" : "Back"]];
-    else if (ui.zone === "actions") hints = [["✕", "Select"], ["△", "Settings"]];
+    else if (ui.zone === "actions") hints = [["✕", "Select"], ["Options", "Settings"]];
     else {
       const g = selectedGame();
       const playing = g && g.id === ui.status.playing_id;
-      if (g) hints.push(["✕", playing ? "Resume" : "Play"]);
-      hints.push(["△", "Settings"], ["L1 R1", "Jump"]);
+      if (g) hints.push(["✕", playing ? "Resume" : "Play"], ["△", isFavourite(g) ? "Unfavourite" : "Favourite"]);
+      hints.push(["Options", "Settings"], ["L1 R1", "Jump"]);
     }
     for (const [glyph, label] of hints) el.appendChild(hint(glyph, label));
   }
@@ -529,6 +543,7 @@
         break;
       case "back":
       case "options":
+      case "menu":
         closeSettings();
         return;
     }
@@ -585,6 +600,34 @@
     openDialog(`Quit ${name}?`, "Anything you haven't saved will be lost.", [
       { label: "Keep playing" },
       { label: "Quit game", danger: true, run: () => command("quit_game") },
+    ]);
+  }
+
+  async function toggleFavourite(game) {
+    const was = isFavourite(game);
+    try {
+      ui.settings.favourites = await invoke("toggle_favourite", { id: game.id });
+    } catch (e) {
+      toast(String(e));
+      return;
+    }
+    toast(was ? `Removed ${game.title} from favourites.` : `Added ${game.title} to favourites.`);
+    filter();
+    // Stay on the same game after it moves.
+    const i = ui.visible.findIndex((g) => g.id === game.id);
+    if (i >= 0) ui.sel = i;
+    renderAll();
+  }
+
+  function openPower() {
+    const power = (action) => () =>
+      invoke("power", { action }).catch((e) => toast(String(e)));
+    const running = ui.status.game ? ` ${ui.status.game} is still running and will lose unsaved progress.` : "";
+    openDialog("Power", `Choose what the PC should do.${running}`, [
+      { label: "Cancel" },
+      { label: "Sleep", run: power("sleep") },
+      { label: "Restart", danger: true, run: power("restart") },
+      { label: "Shut down", danger: true, run: power("shutdown") },
     ]);
   }
 
@@ -766,8 +809,13 @@
       return;
     }
 
-    if (action === "options") {
+    if (action === "menu") {
       openSettings();
+      return;
+    }
+    if (action === "options") {
+      if (ui.zone === "games" && selectedGame()) toggleFavourite(selectedGame());
+      else openSettings();
       return;
     }
 
@@ -888,6 +936,11 @@
         return Promise.resolve(args.settings);
       case "screenshot_count":
         return Promise.resolve(0);
+      case "toggle_favourite": {
+        const f = ui.settings.favourites || [];
+        const i = f.indexOf(args.id);
+        return Promise.resolve(i >= 0 ? f.filter((x) => x !== args.id) : [...f, args.id]);
+      }
       default:
         return Promise.resolve(null);
     }

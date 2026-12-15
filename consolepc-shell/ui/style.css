@@ -246,6 +246,8 @@ body.plain .backdrop {
   font-size: calc(var(--u) * 1.4);
 }
 
+.tile .badge.fav { background: rgba(14, 18, 25, 0.8); color: var(--gold); font-size: calc(var(--u) * 1.7); }
+
 .shelf.focused .tile.selected,
 .tile.selected { opacity: 1; }
 .shelf.focused .tile.selected {

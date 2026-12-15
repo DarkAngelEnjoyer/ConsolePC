@@ -63,7 +63,8 @@ shell routes them to its keyboard window.
 | `resume_game` | | back to the suspended game |
 | `quit_game` | | force-close the tracked game |
 | `enter_desktop` | | desktop mode (only with no game running) |
-| `sleep` | | sleep the PC (not implemented yet) |
+| `sleep` | | sleep the PC (same as `power` with `sleep`) |
+| `power` | `action`: `sleep`, `restart` or `shutdown` | the power menu |
 | `set_power_plan` | `guid` | switch power plan (not implemented yet) |
 | `type_text` | `text` (≤ 256 chars) | desktop keyboard: type text into the app in front |
 | `key_press` | `key` | desktop keyboard: `enter`, `backspace`, `delete`, `space`, `tab`, `escape`, `left`, `right`, `up`, `down`, `home`, `end` |
@@ -81,7 +82,7 @@ The daemon runs as admin, so it only treats a process as a game (and so only
 ever force-closes it) if the process runs in the user's own sign-in session,
 isn't in the Windows folder, and isn't ConsolePC itself. Reports about any
 other process are logged and ignored. The shell's UI can only send
-`resume_game`, `quit_game`, `enter_desktop` and `sleep`; game tracking
+`resume_game`, `quit_game`, `enter_desktop` and `power`; game tracking
 commands come from the shell's backend, and keyboard commands only from the
 keyboard window.
 

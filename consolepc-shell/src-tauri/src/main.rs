@@ -37,7 +37,9 @@ use settings::Settings;
 
 /// Commands the UI may send to the daemon. Game tracking commands
 /// (game_launched / game_exited) only ever come from this backend.
-const UI_COMMANDS: &[&str] = &["resume_game", "quit_game", "enter_desktop", "sleep"];
+const UI_COMMANDS: &[&str] = &["resume_game", "quit_game", "enter_desktop"];
+/// Power menu actions.
+const POWER_ACTIONS: &[&str] = &["sleep", "restart", "shutdown"];
 
 #[derive(Default)]
 struct Status {
@@ -152,6 +154,32 @@ fn ui_command(state: State<'_, AppState>, command: String) -> Result<(), String>
         return Err(format!("unknown command {command}"));
     }
     state.link.send(&json!({ "type": command }))
+}
+
+#[tauri::command]
+fn power(state: State<'_, AppState>, action: String) -> Result<(), String> {
+    if !POWER_ACTIONS.contains(&action.as_str()) {
+        return Err(format!("unknown power action {action}"));
+    }
+    state.link.send(&json!({ "type": "power", "action": action }))
+}
+
+/// Pin a game to the front of the shelf, or unpin it. Returns the new list.
+#[tauri::command]
+fn toggle_favourite(state: State<'_, AppState>, id: String) -> Result<Vec<String>, String> {
+    if !settings::is_game_id(&id) {
+        return Err("not a game".into());
+    }
+    let mut settings = state.settings.lock().map_err(|e| e.to_string())?;
+    if let Some(i) = settings.favourites.iter().position(|f| *f == id) {
+        settings.favourites.remove(i);
+    } else {
+        settings.favourites.push(id);
+    }
+    let cleaned = settings.clone().sanitized();
+    settings::save(&state.config_dir, &cleaned)?;
+    *settings = cleaned;
+    Ok(settings.favourites.clone())
 }
 
 /// From the desktop keyboard window only.
@@ -395,6 +423,8 @@ fn main() {
             get_status,
             launch_game,
             ui_command,
+            power,
+            toggle_favourite,
             keyboard_send,
             get_settings,
             save_settings,

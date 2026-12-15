@@ -65,8 +65,12 @@ In ConsolePC
   L1 / R1 (LB / RB) ............... Jump 5 games left / right
   Cross (A) ....................... Play / select
   Circle (B) ...................... Back, or clear the search
-  Triangle (Y) .................... Settings
+  Triangle (Y) .................... Add / remove the game from favourites
+                                    (favourites sit at the front)
+  Options (Menu) .................. Settings
   Up from the games ............... Search. Cross (A) opens the keyboard.
+  Down from the games ............. Desktop mode, Settings, Power
+                                    (Sleep, Restart, Shut down)
 
 While a game is running, press PS to come back. The game's tile shows
 "Playing": select it to go back to the game, or choose "Quit game" below the
@@ -107,7 +111,6 @@ so their tiles show the game's name until you add a free SteamGridDB API key
 
 Known issues
 ------------
-- "Sleep" isn't implemented yet.
 - Some games with anti-cheat, or that run as admin, may not be followed once
   they start, and force-close may not work for them. Close them from the game.
 - Windows admin prompts (UAC) can't be answered with a controller. That's a

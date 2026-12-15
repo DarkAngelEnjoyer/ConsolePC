@@ -36,7 +36,8 @@ features = [
     "Win32_System_Diagnostics_ToolHelp",   # process-tree walk for force-close
     "Win32_System_RemoteDesktop",          # ProcessIdToSessionId
     "Win32_System_SystemInformation",      # GetWindowsDirectoryW, GetLocalTime
-    "Win32_System_Power",
+    "Win32_System_Power",                  # sleep
+    "Win32_System_Shutdown",               # restart / shut down
     "Win32_UI_Input_KeyboardAndMouse",     # SendInput
     "Win32_UI_WindowsAndMessaging",        # windows, focus
 ]
